@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KANVO DESIGNS — 3D Luxury Streetwear & Customizer Studio</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            kanvoBg: '#08090C',
+            kanvoBlack: '#0F1015',
+            kanvoCard: '#12141C',
+            kanvoOff: '#F5F5F7',
+            kanvoSlate: '#1C212D',
+            kanvoLine: '#2B3344',
+          },
+          fontFamily: {
+            syne: ['Syne', 'sans-serif'],
+            inter: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+
+  <!-- React 18 & ReactDOM UMD -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+
+  <!-- Babel Standalone for JSX compilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Three.js (3D Engine) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
+    body { background-color: #08090C; color: #F5F5F7; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #2B3344; border-radius: 4px; }
+    .syne-font { font-family: 'Syne', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+    /* ------------------------------------------------------------------ */
+    /* Currency & Mock Products Data                                      */
+    /* ------------------------------------------------------------------ */
+    const CURRENCIES = {
+      INR: { symbol: "₹", rate: 1, label: "INR (₹)" },
+      USD: { symbol: "$", rate: 0.012, label: "USD ($)" },
+      EUR: { symbol: "€", rate: 0.011, label: "EUR (€)" },
+      GBP: { symbol: "£", rate: 0.0095, label: "GBP (£)" },
+    };
+
+    const PRODUCTS = [
+      { id: "p1", name: "Onyx Oversized Heavy Hoodie", category: "Hoodies", price: 6499, mrp: 8499, badge: "Best Seller", rating: 4.9, reviews: 142, fabric: "480 GSM Loopback Cotton", seed: "kanvo-h1", colors: ["#0F1015", "#1C212D", "#F5F5F7"], details: ["Pre-shrunk organic cotton", "Ribbed cuffs & elastic hem"], fits: "Oversized fit." },
+      { id: "p2", name: "Slate Architectural 3D Tee", category: "T-Shirts", price: 2999, mrp: null, badge: "Customizable", rating: 4.8, reviews: 98, fabric: "320 GSM Heavyweight Cotton", seed: "kanvo-t1", colors: ["#0F1015", "#1C212D", "#D4AF37"], details: ["Reinforced binding on collar", "Dropped shoulder seam"], fits: "Structured boxy fit." },
+      { id: "p3", name: "Vantablack Selvedge Cargo Denim", category: "Denim", price: 8999, mrp: 10999, badge: "Limited Drop", rating: 4.9, reviews: 67, fabric: "15.5oz Raw Selvedge", seed: "kanvo-d1", colors: ["#0F1015"], details: ["Matte black hardware", "Dual utility pockets"], fits: "Straight leg fit." },
+      { id: "p4", name: "Ashgrey Raw Edge Denim", category: "Denim", price: 5999, mrp: null, badge: null, rating: 4.6, reviews: 52, fabric: "13.5oz Italian Denim", seed: "kanvo-d2", colors: ["#1C212D", "#F5F5F7"], details: ["Frayed ankle hem"], fits: "Relaxed fit." },
+      { id: "p5", name: "Nightwalker Leather Runner", category: "Footwear", price: 11999, mrp: 14999, badge: "VIP Exclusive", rating: 5.0, reviews: 41, fabric: "Calfskin & Rubber Sole", seed: "kanvo-f1", colors: ["#0F1015", "#F5F5F7"], details: ["Hand-burnished upper"], fits: "True to size." },
+      { id: "p6", name: "Charcoal Automatic Chronograph", category: "Timepieces", price: 28999, mrp: 34999, badge: "Serial Drop", rating: 4.9, reviews: 24, fabric: "316L Steel & Sapphire", seed: "kanvo-w1", colors: ["#0F1015"], details: ["Swiss movement"], fits: "41mm case diameter." }
+    ];
+
+    /* Helper Image Generators */
+    const imgUrl = (seed, w, h) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
+
+    /* ------------------------------------------------------------------ */
+    /* Icon Helpers (Clean Inline SVG)                                    */
+    /* ------------------------------------------------------------------ */
+    const Icon = ({ name, size = 18, className = "" }) => {
+      const icons = {
+        bag: <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0" />,
+        heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />,
+        search: <><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></>,
+        user: <><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>,
+        menu: <><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></>,
+        x: <path d="M18 6 6 18M6 6l12 12"/>,
+        star: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>,
+        rotate: <><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></>,
+        sparkles: <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>,
+        upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></>,
+        camera: <><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></>,
+        palette: <><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.92 0 1.7-.71 1.7-1.67 0-.4-.15-.79-.42-1.08-.27-.29-.42-.68-.42-1.08 0-.92.75-1.67 1.67-1.67H16c3.3 0 6-2.7 6-6 0-4.7-4.3-8.5-10-8.5Z"/></>,
+        check: <polyline points="20 6 9 17 4 12"/>,
+        plus: <path d="M5 12h14M12 5v14"/>,
+        minus: <path d="M5 12h14"/>,
+      };
+
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          {icons[name] || null}
+        </svg>
+      );
+    };
+
+    /* ------------------------------------------------------------------ */
+    /* REAL THREE.JS 3D T-SHIRT ENGINE WITH CUSTOMIZER SUPPORT             */
+    /* ------------------------------------------------------------------ */
+    function ThreeDGarmentCanvas({ garmentColor, logoTextureUrl, logoText, wireframe, isRotating }) {
+      const containerRef = useRef(null);
+      const sceneRef = useRef(null);
+      const meshRef = useRef(null);
+      const canvasTextureRef = useRef(null);
+      const textureCanvasRef = useRef(null);
+
+      // Initialize 3D Engine
+      useEffect(() => {
+        if (!containerRef.current) return;
+        const width = containerRef.current.clientWidth;
+        const height = containerRef.current.clientHeight;
+
+        // Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        sceneRef.current = scene;
+
+        const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 1000);
+        camera.position.set(0, 0, 7.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        // Clear existing canvas
+        containerRef.current.innerHTML = "";
+        containerRef.current.appendChild(renderer.domElement);
+
+        // Lighting System
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight1.position.set(5, 8, 5);
+        dirLight1.castShadow = true;
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0x9ae6b4, 0.4);
+        dirLight2.position.set(-5, -2, -5);
+        scene.add(dirLight2);
+
+        const pointLight = new THREE.PointLight(0xffffff, 0.6);
+        pointLight.position.set(0, 0, 5);
+        scene.add(pointLight);
+
+        // Dynamic 2D Texture Generator (Canvas)
+        const texCanvas = document.createElement('canvas');
+        texCanvas.width = 1024;
+        texCanvas.height = 1024;
+        textureCanvasRef.current = texCanvas;
+
+        const texture = new THREE.CanvasTexture(texCanvas);
+        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        canvasTextureRef.current = texture;
+
+        // Procedural 3D T-Shirt Mesh Construction
+        const tShirtGroup = new THREE.Group();
+
+        // 1. Torso Geometry
+        const torsoShape = new THREE.Shape();
+        torsoShape.moveTo(-1.2, 1.4);
+        torsoShape.lineTo(-0.6, 1.6); // Neck cutout left
+        torsoShape.quadraticCurveTo(0, 1.3, 0.6, 1.6); // Collar dip
+        torsoShape.lineTo(1.2, 1.4); // Neck cutout right
+        torsoShape.lineTo(1.9, 0.9); // Right shoulder line
+        torsoShape.lineTo(1.6, 0.2); // Right armpit
+        torsoShape.lineTo(1.15, -1.8); // Right torso waist taper
+        torsoShape.quadraticCurveTo(0, -1.9, -1.15, -1.8); // Curved bottom hem
+        torsoShape.lineTo(-1.6, 0.2); // Left armpit
+        torsoShape.lineTo(-1.9, 0.9); // Left shoulder line
+        torsoShape.closePath();
+
+        const extrudeSettings = {
+          steps: 2,
+          depth: 0.38,
+          bevelEnabled: true,
+          bevelThickness: 0.1,
+          bevelSize: 0.08,
+          bevelOffset: 0,
+          bevelSegments: 5
+        };
+
+        const torsoGeo = new THREE.ExtrudeGeometry(torsoShape, extrudeSettings);
+        torsoGeo.center();
+
+        // Custom UV Mapping for Front Printing
+        const pos = torsoGeo.attributes.position;
+        const uvs = new Float32Array(pos.count * 2);
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          uvs[i * 2] = (x + 2.0) / 4.0;
+          uvs[i * 2 + 1] = (y + 2.0) / 4.0;
+        }
+        torsoGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+
+        // Material with fabric realism
+        const material = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(garmentColor),
+          map: texture,
+          roughness: 0.75,
+          metalness: 0.1,
+          wireframe: wireframe,
+        });
+
+        const torsoMesh = new THREE.Mesh(torsoGeo, material);
+        torsoMesh.castShadow = true;
+        torsoMesh.receiveShadow = true;
+        tShirtGroup.add(torsoMesh);
+
+        // Sleeves (Left & Right)
+        const sleeveGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.9, 32);
+        
+        // Right Sleeve
+        const rightSleeve = new THREE.Mesh(sleeveGeo, material);
+        rightSleeve.position.set(1.5, 0.65, 0);
+        rightSleeve.rotation.z = -Math.PI / 3.8;
+        tShirtGroup.add(rightSleeve);
+
+        // Left Sleeve
+        const leftSleeve = new THREE.Mesh(sleeveGeo, material);
+        leftSleeve.position.set(-1.5, 0.65, 0);
+        leftSleeve.rotation.z = Math.PI / 3.8;
+        tShirtGroup.add(leftSleeve);
+
+        // Collar Rib
+        const collarGeo = new THREE.TorusGeometry(0.55, 0.06, 16, 50);
+        const collarMesh = new THREE.Mesh(collarGeo, new THREE.MeshStandardMaterial({ color: new THREE.Color(garmentColor), roughness: 0.9 }));
+        collarMesh.position.set(0, 1.35, 0.12);
+        collarMesh.rotation.x = Math.PI / 2.5;
+        tShirtGroup.add(collarMesh);
+
+        scene.add(tShirtGroup);
+        meshRef.current = tShirtGroup;
+
+        // Animation Loop
+        let animationFrameId;
+        const animate = () => {
+          if (isRotating && meshRef.current) {
+            meshRef.current.rotation.y += 0.008;
+          }
+          renderer.render(scene, camera);
+          animationFrameId = requestAnimationFrame(animate);
+        };
+        animate();
+
+        // Mouse Drag Control for Manual 3D View Rotation
+        let isDragging = false;
+        let prevMouse = { x: 0, y: 0 };
+
+        const onMouseDown = (e) => {
+          isDragging = true;
+          prevMouse = { x: e.clientX, y: e.clientY };
+        };
+        const onMouseMove = (e) => {
+          if (!isDragging || !meshRef.current) return;
+          const deltaX = e.clientX - prevMouse.x;
+          const deltaY = e.clientY - prevMouse.y;
+          meshRef.current.rotation.y += deltaX * 0.01;
+          meshRef.current.rotation.x += deltaY * 0.01;
+          prevMouse = { x: e.clientX, y: e.clientY };
+        };
+        const onMouseUp = () => { isDragging = false; };
+
+        const domElem = renderer.domElement;
+        domElem.addEventListener('mousedown', onMouseDown);
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+
+        // Responsive Resize
+        const handleResize = () => {
+          if (!containerRef.current) return;
+          const w = containerRef.current.clientWidth;
+          const h = containerRef.current.clientHeight;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        };
+        window.addEventListener('resize', handleResize);
+
+        return () => {
+          cancelAnimationFrame(animationFrameId);
+          window.removeEventListener('resize', handleResize);
+          domElem.removeEventListener('mousedown', onMouseDown);
+          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mouseup', onMouseUp);
+        };
+      }, []);
+
+      // Update Garment Color
+      useEffect(() => {
+        if (!meshRef.current) return;
+        meshRef.current.traverse((child) => {
+          if (child.isMesh && child.material) {
+            child.material.color.set(garmentColor);
+            child.material.wireframe = wireframe;
+            child.material.needsUpdate = true;
+          }
+        });
+      }, [garmentColor, wireframe]);
+
+      // Draw Logo/Text Overlay onto 2D Canvas & Update 3D Texture Map
+      useEffect(() => {
+        const canvas = textureCanvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        // Clear Canvas
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Optional Base Garment Fabric Texture Overlay
+        ctx.fillStyle = garmentColor;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Render Custom Logo Text
+        if (logoText) {
+          ctx.font = "900 82px 'Syne', sans-serif";
+          ctx.fillStyle = garmentColor === "#F5F5F7" ? "#0F1015" : "#F5F5F7";
+          ctx.textAlign = "center";
+          ctx.letterSpacing = "6px";
+          ctx.fillText(logoText.toUpperCase(), 512, 480);
+        }
+
+        // Render Custom Image Logo
+        if (logoTextureUrl) {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            const aspect = img.width / img.height;
+            const targetW = 320;
+            const targetH = targetW / aspect;
+            ctx.drawImage(img, 512 - targetW / 2, 540 - targetH / 2, targetW, targetH);
+            if (canvasTextureRef.current) canvasTextureRef.current.needsUpdate = true;
+          };
+          img.src = logoTextureUrl;
+        } else {
+          if (canvasTextureRef.current) canvasTextureRef.current.needsUpdate = true;
+        }
+      }, [logoText, logoTextureUrl, garmentColor]);
+
+      return (
+        <div className="relative w-full h-full flex items-center justify-center">
+          <div ref={containerRef} className="w-full h-[380px] sm:h-[480px] cursor-grab active:cursor-grabbing" />
+        </div>
+      );
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* MAIN APPLICATION COMPONENT                                         */
+    /* ------------------------------------------------------------------ */
+    function App() {
+      // Platform States
+      const [currency, setCurrency] = useState("INR");
+      const [drawer, setDrawer] = useState(null); // 'cart' | 'wishlist' | 'search' | 'customizer'
+      const [activeProduct, setActiveProduct] = useState(null);
+      const [cart, setCart] = useState([]);
+      const [wishlist, setWishlist] = useState([]);
+      const [toast, setToast] = useState("");
+
+      // 3D Customizer Studio States ("Try Your T-Shirt")
+      const [garmentColor, setGarmentColor] = useState("#0F1015");
+      const [logoText, setLogoText] = useState("KANVO DESIGNS");
+      const [logoTextureUrl, setLogoTextureUrl] = useState(null);
+      const [wireframe, setWireframe] = useState(false);
+      const [isRotating, setIsRotating] = useState(true);
+
+      // Search & Filter
+      const [searchQuery, setSearchQuery] = useState("");
+      const [selectedCategory, setSelectedCategory] = useState("All");
+
+      // Currency Formatter
+      const formatPrice = useCallback((priceInINR) => {
+        const curr = CURRENCIES[currency] || CURRENCIES.INR;
+        const converted = priceInINR * curr.rate;
+        if (currency === "INR") return `${curr.symbol}${Math.round(converted).toLocaleString("en-IN")}`;
+        return `${curr.symbol}${converted.toFixed(2)}`;
+      }, [currency]);
+
+      // Cart Actions
+      const addToCart = (product, size = "M") => {
+        const key = `${product.id}-${size}`;
+        setCart((prev) => {
+          const exists = prev.find((i) => i.key === key);
+          if (exists) return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + 1 } : i));
+          return [...prev, { key, ...product, size, qty: 1 }];
+        });
+        setToast(`Added ${product.name} to Bag`);
+      };
+
+      const toggleWishlist = (product) => {
+        setWishlist((prev) => {
+          const exists = prev.some((p) => p.id === product.id);
+          if (exists) {
+            setToast(`Removed from Wishlist`);
+            return prev.filter((p) => p.id !== product.id);
+          }
+          setToast(`Saved to Wishlist`);
+          return [...prev, product];
+        });
+      };
+
+      // Custom Image Upload Handling
+      const handleImageUpload = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const url = URL.createObjectURL(file);
+          setLogoTextureUrl(url);
+          setToast("Custom graphic applied to 3D model!");
+        }
+      };
+
+      const filteredProducts = PRODUCTS.filter((p) => {
+        const matchCat = selectedCategory === "All" || p.category === selectedCategory;
+        const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchCat && matchSearch;
+      });
+
+      return (
+        <div className="min-h-screen bg-kanvoBg text-kanvoOff selection:bg-slate-700">
+          
+          {/* Top Announcement Bar */}
+          <div className="w-full bg-kanvoBlack border-b border-kanvoLine py-2 px-4 text-[11px] uppercase tracking-widest flex items-center justify-between text-slate-400">
+            <div className="mx-auto flex items-center gap-3">
+              <span>🚀 Real-Time 3D Customizer Studio Active</span>
+              <span className="hidden sm:inline">|</span>
+              <span className="hidden sm:inline">Code <strong className="text-white underline">KANVOVIP</strong> for 15% OFF</span>
+            </div>
+            <div className="hidden md:flex items-center gap-1">
+              {Object.keys(CURRENCIES).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCurrency(c)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] ${currency === c ? 'bg-kanvoSlate text-white' : 'text-slate-500'}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Navigation Bar */}
+          <header className="sticky top-0 z-40 bg-kanvoBg/80 backdrop-blur-md border-b border-kanvoLine px-4 sm:px-10 h-16 flex items-center justify-between">
+            <a href="#" className="syne-font font-extrabold text-lg tracking-[0.25em] uppercase">
+              KANVO DESIGNS
+            </a>
+
+            <div className="flex items-center gap-2 sm:gap-4">
+              <button onClick={() => setDrawer("search")} className="p-2 hover:bg-white/5 rounded-full">
+                <Icon name="search" />
+              </button>
+              <button onClick={() => setDrawer("wishlist")} className="p-2 hover:bg-white/5 rounded-full relative">
+                <Icon name="heart" />
+                {wishlist.length > 0 && (
+                  <span className="absolute top-0 right-0 w-4 h-4 rounded-full bg-white text-black text-[10px] font-bold flex items-center justify-center">
+                    {wishlist.length}
+                  </span>
+                )}
+              </button>
+              <button onClick={() => setDrawer("cart")} className="p-2 hover:bg-white/5 rounded-full relative">
+                <Icon name="bag" />
+                {cart.length > 0 && (
+                  <span className="absolute top-0 right-0 w-4 h-4 rounded-full bg-white text-black text-[10px] font-bold flex items-center justify-center">
+                    {cart.reduce((s, i) => s + i.qty, 0)}
+                  </span>
+                )}
+              </button>
+            </div>
+          </header>
+
+          {/* HERO SECTION — 3D INTERACTIVE CUSTOMIZER SHOWPIECE */}
+          <section className="relative pt-12 pb-20 px-4 sm:px-8 max-w-7xl mx-auto flex flex-col items-center">
+            <span className="text-[10px] uppercase tracking-[0.3em] px-3 py-1 rounded-full border border-kanvoLine text-slate-400 mb-4">
+              Next-Gen Real 3D Studio
+            </span>
+            <h1 className="syne-font text-4xl sm:text-6xl md:text-7xl font-extrabold text-center max-w-4xl leading-tight">
+              DESIGN & TRY YOUR T-SHIRT IN REAL 3D
+            </h1>
+            <p className="text-slate-400 text-xs sm:text-sm text-center max-w-lg mt-3 mb-8">
+              Upload your own graphics, customize brand text, change garment colors, and inspect the real-time 3D lighting fabric simulation.
+            </p>
+
+            {/* 3D Canvas Stage */}
+            <div className="w-full max-w-3xl bg-kanvoBlack border border-kanvoLine rounded-2xl p-4 sm:p-6 relative overflow-hidden shadow-2xl">
+              <ThreeDGarmentCanvas
+                garmentColor={garmentColor}
+                logoTextureUrl={logoTextureUrl}
+                logoText={logoText}
+                wireframe={wireframe}
+                isRotating={isRotating}
+              />
+
+              {/* Real-time Customizer Control Bar */}
+              <div className="mt-4 p-4 rounded-xl bg-kanvoBg border border-kanvoLine flex flex-col md:flex-row items-center justify-between gap-4">
+                
+                {/* Color Selector */}
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400">Color:</span>
+                  {["#0F1015", "#1C212D", "#F5F5F7", "#8B0000", "#1B4D3E"].map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => setGarmentColor(c)}
+                      className="w-6 h-6 rounded-full border border-white/20 transition-transform hover:scale-110"
+                      style={{ backgroundColor: c, outline: garmentColor === c ? '2px solid white' : 'none', outlineOffset: 2 }}
+                    />
+                  ))}
+                </div>
+
+                {/* Custom Text Input */}
+                <div className="flex items-center gap-2 w-full md:w-auto">
+                  <input
+                    type="text"
+                    value={logoText}
+                    onChange={(e) => setLogoText(e.target.value)}
+                    placeholder="Enter Custom Brand Text"
+                    className="bg-black border border-kanvoLine px-3 py-1.5 rounded text-xs outline-none focus:border-white w-full md:w-48 text-white"
+                  />
+                </div>
+
+                {/* Custom Logo Image Upload */}
+                <label className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white text-black text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-slate-200 transition-colors">
+                  <Icon name="upload" size={14} /> Upload Design
+                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                </label>
+
+                {/* Wireframe & Auto-rotate Toggle */}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setIsRotating((r) => !r)}
+                    className={`p-2 rounded border border-kanvoLine text-xs ${isRotating ? 'text-white' : 'text-slate-500'}`}
+                    title="Toggle Auto-Rotate"
+                  >
+                    <Icon name="rotate" size={14} />
+                  </button>
+                  <button
+                    onClick={() => setWireframe((w) => !w)}
+                    className={`px-3 py-1.5 rounded border border-kanvoLine text-[11px] uppercase tracking-wider ${wireframe ? 'text-white border-white' : 'text-slate-400'}`}
+                  >
+                    Mesh
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* CATALOGUE SECTION */}
+          <section className="py-16 px-4 sm:px-10 max-w-7xl mx-auto border-t border-kanvoLine">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+              <div>
+                <span className="text-[10px] uppercase tracking-[0.3em] text-slate-500">Curated Capsule</span>
+                <h2 className="syne-font text-3xl font-extrabold mt-1">THE CATALOGUE</h2>
+              </div>
+
+              {/* Category Pills */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+                {["All", "Hoodies", "T-Shirts", "Denim", "Footwear", "Timepieces"].map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-4 py-1.5 text-xs rounded-full uppercase tracking-wider transition-colors flex-shrink-0 ${selectedCategory === cat ? 'bg-white text-black font-bold' : 'border border-kanvoLine text-slate-400'}`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Product Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              {filteredProducts.map((p) => (
+                <div
+                  key={p.id}
+                  onClick={() => setActiveProduct(p)}
+                  className="group bg-kanvoBlack border border-kanvoLine rounded-xl p-3 cursor-pointer hover:border-slate-500 transition-all flex flex-col justify-between"
+                >
+                  <div className="relative aspect-square rounded-lg overflow-hidden bg-slate-900 mb-3">
+                    <img src={imgUrl(p.seed, 300, 300)} alt={p.name} className="w-full h-full object-cover grayscale contrast-110 group-hover:scale-105 transition-transform duration-500" />
+                    {p.badge && (
+                      <span className="absolute top-2 left-2 px-2 py-0.5 text-[8px] uppercase tracking-wider bg-black/80 border border-kanvoLine text-white font-bold rounded">
+                        {p.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="syne-font text-xs font-bold truncate">{p.name}</h3>
+                    <p className="text-[10px] text-slate-500 mt-0.5">{p.fabric}</p>
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-xs font-bold">{formatPrice(p.price)}</span>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); addToCart(p); }}
+                        className="p-1.5 bg-white text-black rounded hover:bg-slate-200"
+                      >
+                        <Icon name="plus" size={12} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* SLIDE-OVER DRAWERS (CART / WISHLIST / SEARCH) */}
+          {drawer && (
+            <div className="fixed inset-0 z-50 flex justify-end">
+              <div onClick={() => setDrawer(null)} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+              <div className="relative w-full max-w-md bg-kanvoBg border-l border-kanvoLine h-full p-6 flex flex-col justify-between z-10">
+                
+                <div>
+                  <div className="flex items-center justify-between pb-4 border-b border-kanvoLine">
+                    <h3 className="syne-font font-bold uppercase tracking-wider text-sm">
+                      {drawer === "cart" && "Shopping Bag"}
+                      {drawer === "wishlist" && "Saved Wishlist"}
+                      {drawer === "search" && "Search Catalogue"}
+                    </h3>
+                    <button onClick={() => setDrawer(null)}><Icon name="x" /></button>
+                  </div>
+
+                  {drawer === "cart" && (
+                    <div className="mt-4 space-y-4">
+                      {cart.length === 0 ? (
+                        <p className="text-xs text-slate-500 text-center py-10">Your shopping bag is empty.</p>
+                      ) : (
+                        cart.map((item) => (
+                          <div key={item.key} className="flex items-center justify-between bg-kanvoBlack p-3 rounded-lg border border-kanvoLine">
+                            <div>
+                              <p className="text-xs font-bold">{item.name}</p>
+                              <p className="text-[10px] text-slate-500">Qty: {item.qty} · Size: {item.size}</p>
+                              <p className="text-xs font-semibold mt-1">{formatPrice(item.price * item.qty)}</p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {drawer === "cart" && cart.length > 0 && (
+                  <div className="pt-4 border-t border-kanvoLine">
+                    <div className="flex justify-between text-sm font-bold mb-4">
+                      <span>Total:</span>
+                      <span>{formatPrice(cart.reduce((s, i) => s + i.price * i.qty, 0))}</span>
+                    </div>
+                    <button onClick={() => { setToast("Order Confirmed!"); setCart([]); setDrawer(null); }} className="w-full py-3 bg-white text-black font-bold uppercase text-xs tracking-wider rounded-lg">
+                      Checkout
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* FLOATING TOAST NOTIFICATION */}
+          {toast && (
+            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-white text-black text-xs font-bold px-6 py-3 rounded-full shadow-2xl flex items-center gap-2">
+              <Icon name="check" size={14} /> {toast}
+            </div>
+          )}
+
+          {/* FOOTER */}
+          <footer className="py-10 px-6 border-t border-kanvoLine text-center text-xs text-slate-500">
+            <p className="syne-font font-bold text-white uppercase tracking-widest mb-2">KANVO DESIGNS INC.</p>
+            <p>© 2026 KANVO DESIGNS. All Rights Reserved. Powered by Three.js & React.</p>
+          </footer>
+        </div>
+      );
+    }
+
+    /* Render Application into DOM */
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
